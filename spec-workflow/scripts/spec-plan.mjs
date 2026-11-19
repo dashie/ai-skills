@@ -62,6 +62,25 @@ const DEFAULT_REQUIRED_SECTIONS = [
 const KNOWN_TYPES = new Set(["feature", "fix", "refactor", "perf", "docs", "test", "security", "chore"]);
 const KNOWN_IMPACT = new Set(["low", "medium", "high"]);
 const KNOWN_BUMPS = new Set(["patch", "minor", "major", "none"]);
+// Stacks whose lockfile embeds the project version. `verify` proves the lockfile
+// agrees with the bumped manifest; a failure aborts the close before archiving.
+const LOCKFILE_STACKS = {
+  "package.json": {
+    lockfile: "package-lock.json",
+    command: "npm install --package-lock-only --ignore-scripts --no-audit --no-fund --offline",
+    verify: verifyNpmLock,
+  },
+  "Cargo.toml": {
+    lockfile: "Cargo.lock",
+    command: "cargo update --workspace --offline",
+    verify: verifyCargoLock,
+  },
+  "pyproject.toml": {
+    lockfile: "uv.lock",
+    command: "uv lock --offline",
+    verify: verifyUvLock,
+  },
+};
 const CHECKLIST_MANDATORY = ["open questions resolved", "quality suite", "implementation notes"];
 const STATUS_LINE_RE = /^(status:[ \t]*).*$/m;
 const IMPLEMENTATION_NOTES_RE = /^## Implementation Notes/m;
@@ -138,6 +157,8 @@ function loadConfig(root) {
     versionFile: raw["version.file"] ? asPath(base, raw["version.file"]) : null,
     versionField: String(raw["version.field"] || "").trim(),
     versionBump: String(raw["version.bump"] || "plan").trim().toLowerCase(),
+    versionLockfile: raw["version.lockfile"] ? asPath(base, raw["version.lockfile"]) : null,
+    versionLockCommand: String(raw["version.lock_command"] || "").trim(),
     changelogFile: raw["docs.changelog"] ? asPath(base, raw["docs.changelog"]) : null,
     backlogFile: raw["docs.backlog"] ? asPath(base, raw["docs.backlog"]) : null,
     numberWidth: parseWidth(raw.number_width || 3),
@@ -157,6 +178,8 @@ function loadConfig(root) {
         version_file: this.versionFile,
         version_field: this.versionField,
         version_bump: this.versionBump,
+        version_lockfile: this.versionLockfile,
+        version_lock_command: this.versionLockCommand,
         changelog: this.changelogFile,
         backlog: this.backlogFile,
         number_width: this.numberWidth,
@@ -607,6 +630,110 @@ function bumpSemver(version, increment) {
   return `${major}.${minor}.${patch}`;
 }
 
+function isInside(root, target) {
+  const relative = path.relative(realpath(root), realpath(target));
+  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+}
+
+/** Nearest ancestor of `startDir` (inclusive) holding `name`, bounded by `root`. */
+function findAncestorFile(startDir, root, name) {
+  let current = realpath(startDir);
+  for (;;) {
+    if (!isInside(root, current)) return null;
+    const candidate = path.join(current, name);
+    if (isFile(candidate)) return realpath(candidate);
+    if (current === realpath(root)) return null;
+    const parent = path.dirname(current);
+    if (parent === current) return null;
+    current = parent;
+  }
+}
+
+function runVersionCommand(command, cwd, label) {
+  try {
+    execFileSync(command, { cwd, shell: true, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" });
+  } catch (error) {
+    const detail = String(error.stderr || error.stdout || error.message || "")
+      .trim()
+      .split("\n")
+      .slice(-8)
+      .join("\n");
+    throw new PlanError(`${label} failed${detail ? `:\n${detail}` : ""}`);
+  }
+}
+
+function verifyNpmLock(lockfile, manifestPath, version) {
+  let data;
+  try {
+    data = JSON.parse(readText(lockfile));
+  } catch {
+    throw new PlanError(`lockfile is not valid JSON: ${lockfile}`);
+  }
+  const relative = path.relative(path.dirname(lockfile), path.dirname(manifestPath)).split(path.sep).join("/");
+  if (relative === "") {
+    if (data.version !== version) {
+      throw new PlanError(`lockfile project version is ${JSON.stringify(data.version)}, expected ${version}`);
+    }
+    const root = data.packages?.[""];
+    if (root && root.version !== undefined && root.version !== version) {
+      throw new PlanError(`lockfile root package version is ${JSON.stringify(root.version)}, expected ${version}`);
+    }
+    return;
+  }
+  const entry = data.packages?.[relative];
+  if (!entry || entry.version !== version) {
+    throw new PlanError(`lockfile has no entry for '${relative}' at version ${version}`);
+  }
+}
+
+function verifyCargoLock(lockfile, _manifestPath, _version) {
+  runVersionCommand(
+    "cargo metadata --locked --offline --no-deps --format-version 1",
+    path.dirname(lockfile),
+    "cargo lockfile verification",
+  );
+}
+
+function verifyUvLock(lockfile, _manifestPath, _version) {
+  runVersionCommand("uv lock --check --offline", path.dirname(lockfile), "uv lockfile verification");
+}
+
+/**
+ * Resolve the lockfile this version file must keep in sync, or null when the stack
+ * does not embed the project version in a lockfile (or no lockfile is used).
+ */
+function resolveLockSync(cfg, manifestPath) {
+  const stack = LOCKFILE_STACKS[path.basename(manifestPath)];
+  const configured = Boolean(cfg.versionLockfile || cfg.versionLockCommand);
+  if (!stack) {
+    if (configured) {
+      throw new PlanError(
+        "version.lockfile and version.lock_command are supported only for package.json, Cargo.toml, and pyproject.toml",
+      );
+    }
+    return null;
+  }
+  let lockfile = null;
+  if (cfg.versionLockfile) {
+    if (!isFile(cfg.versionLockfile)) {
+      throw new PlanError(`configured version.lockfile not found: ${cfg.versionLockfile}`);
+    }
+    lockfile = realpath(cfg.versionLockfile);
+    if (!isInside(cfg.root, lockfile)) {
+      throw new PlanError("version.lockfile must resolve inside the repository root");
+    }
+  } else {
+    lockfile = findAncestorFile(path.dirname(manifestPath), cfg.root, stack.lockfile);
+  }
+  if (!lockfile) {
+    if (cfg.versionLockCommand) {
+      throw new PlanError(`version.lock_command is configured but no ${stack.lockfile} was found`);
+    }
+    return null;
+  }
+  return { lockfile, command: cfg.versionLockCommand || stack.command, verify: stack.verify };
+}
+
 function changeConfiguredVersion(cfg, plan) {
   const planBump = String(plan.meta.version_bump || "").trim().toLowerCase();
   const bump = cfg.versionBump === "plan" ? planBump : cfg.versionBump;
@@ -826,6 +953,7 @@ function cmdClose(cfg, values) {
   }
 
   const version = changeConfiguredVersion(cfg, plan);
+  const lockSync = version.text === null ? null : resolveLockSync(cfg, cfg.versionFile);
   const closeDate = values.date || new Date().toISOString().slice(0, 10);
   const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(closeDate) ? new Date(`${closeDate}T00:00:00Z`) : null;
   if (!parsedDate || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== closeDate) {
@@ -846,6 +974,9 @@ function cmdClose(cfg, values) {
   ];
   if (new Set(targets).size !== targets.length) {
     throw new PlanError("version, changelog, backlog, and plan paths must be distinct");
+  }
+  if (lockSync && targets.includes(lockSync.lockfile)) {
+    throw new PlanError("version.lockfile must differ from the version, changelog, backlog, and plan files");
   }
 
   // The four facts a closer rarely types by hand: flags win, then the generic `AISPEC_*`
@@ -881,12 +1012,22 @@ function cmdClose(cfg, values) {
     [filePath, completed],
   ];
   const originals = writes.map(([target]) => readText(target));
+  const lockOriginal = lockSync ? readText(lockSync.lockfile) : null;
+  let lockChanged = false;
   let archived;
   try {
     for (const [target, text] of writes) writeText(target, text);
+    if (lockSync) {
+      // The manifest is already bumped: let the stack's own tool rewrite its lockfile,
+      // then prove the lockfile agrees before anything is archived.
+      runVersionCommand(lockSync.command, path.dirname(lockSync.lockfile), `lockfile update (${lockSync.command})`);
+      lockSync.verify(lockSync.lockfile, cfg.versionFile, version.newVersion);
+      lockChanged = readText(lockSync.lockfile) !== lockOriginal;
+    }
     archived = movePlan(filePath, cfg.archiveDir);
   } catch (error) {
     writes.forEach(([target], index) => writeText(target, originals[index]));
+    if (lockSync) writeText(lockSync.lockfile, lockOriginal);
     throw error;
   }
   const relative = path.relative(cfg.root, archived);
@@ -898,6 +1039,12 @@ function cmdClose(cfg, values) {
   }
   writeOut(`changelog: ${changelog ? "updated" : "n/a"}\n`);
   writeOut(`backlog: ${backlog ? "updated" : "n/a"}\n`);
+  if (!lockSync) {
+    writeOut("lockfile: n/a\n");
+  } else {
+    const lockPath = path.relative(cfg.root, lockSync.lockfile) || path.basename(lockSync.lockfile);
+    writeOut(`lockfile: ${lockPath} ${lockChanged ? "updated" : "unchanged"}\n`);
+  }
   writeOut(
     `closure: agent=${closureValue(metadata.agent)} model=${closureValue(metadata.model)} ` +
       `tokens=${closureValue(metadata.tokens)} cost=${closureValue(metadata.cost)}\n`,

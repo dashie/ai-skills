@@ -264,6 +264,21 @@ try {
   const planFile = path.join(planRepo, "tech-plans", "001-smoke.md");
   fs.writeFileSync(path.join(planRepo, "package.json"), '{"name":"smoke","version":"1.2.3"}\n', "utf8");
   fs.writeFileSync(
+    path.join(planRepo, "package-lock.json"),
+    `${JSON.stringify(
+      {
+        name: "smoke",
+        version: "1.2.3",
+        lockfileVersion: 3,
+        requires: true,
+        packages: { "": { name: "smoke", version: "1.2.3" } },
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
+  fs.writeFileSync(
     path.join(planRepo, "CHANGELOG.md"),
     "# Changelog\n\n## [Unreleased]\n\n## [1.2.3] - 2026-01-01\n\n### Added\n\n- Previous change.\n",
     "utf8",
@@ -343,12 +358,14 @@ try {
   report(
     "spec-plan close updates version, changelog, backlog, and archive",
     JSON.parse(fs.readFileSync(path.join(planRepo, "package.json"), "utf8")).version === "1.2.4" &&
+      JSON.parse(fs.readFileSync(path.join(planRepo, "package-lock.json"), "utf8")).version === "1.2.4" &&
+      JSON.parse(fs.readFileSync(path.join(planRepo, "package-lock.json"), "utf8")).packages[""].version === "1.2.4" &&
       fs.readFileSync(archivedPlan, "utf8").includes("status: done") &&
       changelog.includes("## [1.2.4] - 2026-11-17") &&
       changelog.includes("archive/001-smoke.md") &&
       backlog.includes("[x] Smoke task") &&
       backlog.includes("Delivered in 1.2.4"),
-    `version: ${fs.readFileSync(path.join(planRepo, "package.json"), "utf8")}\nchangelog:\n${changelog}\nbacklog:\n${backlog}`,
+    `version: ${fs.readFileSync(path.join(planRepo, "package.json"), "utf8")}\nlock: ${fs.readFileSync(path.join(planRepo, "package-lock.json"), "utf8")}\nchangelog:\n${changelog}\nbacklog:\n${backlog}`,
   );
   const archivedText = fs.readFileSync(archivedPlan, "utf8");
   report(
@@ -486,6 +503,33 @@ try {
       brokenArchived.includes("- **Tokens**: unknown") &&
       brokenArchived.includes("- **Cost**: unknown"),
     brokenArchived,
+  );
+
+  // A configured lockfile that does not exist must abort the close and roll back the bump.
+  const lockFailPlan = path.join(planRepo, "tech-plans", "006-lockfail.md");
+  fs.writeFileSync(
+    lockFailPlan,
+    defaultsText
+      .replace("title: Defaults plan", "title: Lock fail plan")
+      .replace("version_bump: none", "version_bump: patch"),
+    "utf8",
+  );
+  fs.appendFileSync(path.join(planRepo, "BACKLOG.md"), "- [ ] Lock fail task (plan: 006-lockfail)\n", "utf8");
+  fs.writeFileSync(
+    path.join(planRepo, ".spec-workflow.yml"),
+    "plan_dir: tech-plans\nversion:\n  file: package.json\n  field: version\n  bump: plan\n  lockfile: missing.lock\ndocs:\n  changelog: CHANGELOG.md\n  backlog: BACKLOG.md\n",
+    "utf8",
+  );
+  run("spec-plan: close fails when the configured lockfile is missing", S.specPlan, ["close", "006", "--date", "2026-11-18"], {
+    cwd: planRepo,
+    expect: 1,
+  });
+  report(
+    "spec-plan close rolls back the version when the lockfile step fails",
+    JSON.parse(fs.readFileSync(path.join(planRepo, "package.json"), "utf8")).version === "1.2.4" &&
+      fs.existsSync(lockFailPlan) &&
+      !fs.existsSync(path.join(planRepo, "tech-plans/archive/006-lockfail.md")),
+    `version: ${fs.readFileSync(path.join(planRepo, "package.json"), "utf8")}\nplan archived: ${fs.existsSync(path.join(planRepo, "tech-plans/archive/006-lockfail.md"))}`,
   );
 } finally {
   fs.rmSync(work, { recursive: true, force: true });

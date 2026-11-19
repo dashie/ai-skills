@@ -50,6 +50,16 @@ and plain `.txt`/`.version` files. Versions must be `MAJOR.MINOR.PATCH`; unsuppo
 pre-release versions fail safely. See [close-procedures.md](./references/close-procedures.md)
 for exact field formats and record-update behavior.
 
+When the bumped version file belongs to a stack whose lockfile embeds the project version,
+`close` updates the lockfile in the same operation: `package.json` → `package-lock.json`,
+`Cargo.toml` → `Cargo.lock`, `pyproject.toml` → `uv.lock`. It runs the stack's own tool
+(`npm install --package-lock-only … --offline`, `cargo update --workspace --offline`, `uv lock --offline`)
+and then verifies that the lockfile agrees with the new version. If the tool is missing, fails,
+or the verification fails, every written file is restored and the plan is not archived.
+`version.lockfile` and `version.lock_command` in the profile override the detected path and
+the command. Stacks that do not embed the project version in a lockfile (Go, Maven, Gradle,
+pnpm, yarn, Composer, NuGet, …) need no lockfile step.
+
 Do not edit the plan's goals, steps, notes, or verdict while closing. Decision records and
 architecture documents are not modified by `close`; they remain ordinary documentation work
 and should already be addressed by review where applicable.
@@ -114,7 +124,8 @@ The helper never commits, pushes, or tags. The user does.
 
 ## Outputs
 
-- Version bumped (when applicable); plan marked `done`, with a `## Closure` section recording
+- Version bumped (when applicable); the companion lockfile updated and verified when the stack
+  embeds the project version in it; plan marked `done` with a `## Closure` section recording
   date, version transition, agent, model, tokens, and cost; plan moved to the archive directory.
 - A close report with the execution metadata (agent, model, tokens, cost), the suggested
   commit message, and the manual steps left to the user.

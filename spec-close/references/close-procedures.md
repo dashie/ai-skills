@@ -2,9 +2,10 @@
 
 `aispec plan close <REF> [--date YYYY-MM-DD] [--agent A] [--model M] [--tokens N] [--cost C]`
 is the only supported close operation. It verifies the recorded PASS and complete implementation
-checklist, applies the configured version bump, updates configured changelog/backlog records,
-writes a `## Closure` section, sets the plan status to `done`, and archives it. It does not
-rerun project tests or edit architecture or decision documents.
+checklist, applies the configured version bump (including the stack's lockfile when it embeds the
+project version), updates configured changelog/backlog records, writes a `## Closure` section, sets
+the plan status to `done`, and archives it. It does not rerun project tests or edit architecture or
+decision documents.
 
 ## Closure record
 
@@ -58,6 +59,42 @@ Section/key text files must use `key = value` or `key: value`; the selected fiel
 match exactly once in its section. XML and unsupported formats, pre-release versions,
 missing fields, ambiguous matches, and archive-name conflicts fail with an error.
 
+## Lockfile synchronization
+
+Some stacks store the project version in their lockfile. When the configured `version.file` is
+one of these, `close` must update the lockfile together with the manifest:
+
+| `version.file` | Lockfile | Command run by `close` |
+|---|---|---|
+| `package.json` | `package-lock.json` | `npm install --package-lock-only --ignore-scripts --no-audit --no-fund --offline` |
+| `Cargo.toml` | `Cargo.lock` (nearest ancestor, for workspaces) | `cargo update --workspace --offline` |
+| `pyproject.toml` | `uv.lock` (nearest ancestor) | `uv lock --offline` |
+
+After running the command, `close` verifies the result — npm lock entries by reading
+`version` and `packages[""].version` (or the workspace entry), Cargo with
+`cargo metadata --locked --offline --no-deps`, uv with `uv lock --check --offline`. Only then
+does it archive the plan.
+
+If the command or the verification fails, the write is rolled back: every file already written
+(manifest, changelog, backlog, plan, lockfile) is restored and the close exits non-zero without
+archiving. A lockfile that does not exist is left absent: a project without a lockfile is not
+given one.
+
+Override the detection or the command when the layout is non-standard:
+
+```yaml
+version:
+  file: Cargo.toml
+  field: package.version
+  bump: plan
+  lockfile: crates/app/Cargo.lock    # optional, must resolve inside the repository
+  lock_command: "cargo update --workspace"  # optional, trusted profile command
+```
+
+The two keys are supported only for the three stacks above; stacks that do not embed the
+project version in a lockfile (Go, Maven, Gradle, pnpm, yarn, Composer, NuGet, …) need no
+lockfile step and report `lockfile: n/a`.
+
 ## Changelog and backlog
 
 When `docs.changelog` names an existing file, the helper adds a release section with the
@@ -70,6 +107,6 @@ stem (for example, `001-example`). The helper checks an unchecked Markdown box a
 delivered marker with the version and archived plan link. Missing or ambiguous matches fail
 before any files are written; absent or unconfigured documentation paths are skipped.
 
-The helper changes only the configured version field, configured changelog/backlog entries,
-the plan's `status` and `## Closure` section, and the plan's location. It does not write Git
-history.
+The helper changes only the configured version field, the matching lockfile when the stack
+embeds the project version, configured changelog/backlog entries, the plan's `status` and
+`## Closure` section, and the plan's location. It does not write Git history.

@@ -63,6 +63,8 @@ version:
   file: package.json               # manifest that owns the version
   field: version                   # JSON/YAML key, TOML key, or "" for a VERSION file
   bump: plan                       # plan = use version_bump; else patch|minor|major|none
+  lockfile: ""                     # optional; detected from the manifest when empty
+  lock_command: ""                 # optional; overrides the stack's lockfile command
 
 git:
   allow_writes: false              # true only if the user explicitly wants skills to commit
@@ -138,6 +140,13 @@ TOML, YAML root keys, and plain `.txt`/`.version` files. The helper requires a p
 `MAJOR.MINOR.PATCH` version; pre-release versions and ambiguous or unsupported fields fail
 without closing the plan. Keep one canonical version field configured. With no version file,
 set `version_bump: none` in the plan.
+
+When the version file's stack embeds the project version in a lockfile, close updates that
+lockfile too and verifies it before archiving: `package.json` → `package-lock.json`,
+`Cargo.toml` → `Cargo.lock`, `pyproject.toml` → `uv.lock`. The lockfile is found next to the
+manifest or in the nearest workspace ancestor. `version.lockfile` and `version.lock_command`
+override the detected path and command when the layout is non-standard. Other stacks need no
+lockfile step.
 
 ## Profile snippet to propose
 
