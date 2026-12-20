@@ -14,11 +14,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const S = {
   scaffold: path.join(ROOT, "init-ai-ready-project/scripts/scaffold.mjs"),
-  update: path.join(ROOT, "init-ai-ready-project/scripts/update.mjs"),
   checkOutput: path.join(ROOT, "init-ai-ready-project/scripts/check-output.mjs"),
-  sandboxScaffold: path.join(ROOT, "init-devcontainer-ai-sandbox/scripts/scaffold-sandbox.mjs"),
-  sandboxVerify: path.join(ROOT, "init-devcontainer-ai-sandbox/scripts/verify-sandbox.mjs"),
-  sandboxUninstall: path.join(ROOT, "init-devcontainer-ai-sandbox/scripts/uninstall-sandbox.mjs"),
   specPlan: path.join(ROOT, "spec-workflow/scripts/spec-plan.mjs"),
   allow: path.join(ROOT, "scripts/allow-skills.mjs"),
   aispec: path.join(ROOT, "bin/aispec"),
@@ -111,7 +107,7 @@ try {
   );
   run("aispec: unknown verb", S.aispec, ["nope"], { expect: 2 });
 
-  // AI-ready project scaffold: render, verify, and confirm update is a no-op.
+  // AI-ready project scaffold: render and verify.
   const readyNames = placeholders(run("list variables: scaffold", S.scaffold, ["--list-variables"]));
   const readyValues = writeValues(
     path.join(work, "ready-values.json"),
@@ -122,6 +118,58 @@ try {
     "--dest", readyRepo, "--values", readyValues, "--gitignore", "node",
   ]);
   run("verify: ai-ready scaffold", S.checkOutput, ["--dest", readyRepo]);
+
+  const markerPattern = /<!--\s*skill:(?:block|end):/;
+  const markerFiles = [];
+  function scanMarkdown(directory) {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const target = path.join(directory, entry.name);
+      if (entry.isDirectory()) scanMarkdown(target);
+      if (entry.isFile() && entry.name.endsWith(".md") &&
+          markerPattern.test(fs.readFileSync(target, "utf8"))) {
+        markerFiles.push(path.relative(readyRepo, target));
+      }
+    }
+  }
+  scanMarkdown(readyRepo);
+  report(
+    "ai-ready scaffold emits no managed-block markers",
+    markerFiles.length === 0,
+    `marker files: ${markerFiles.join(", ")}`,
+  );
+
+  const legacyRepo = path.join(work, "legacy-ready-repo");
+  fs.cpSync(readyRepo, legacyRepo, { recursive: true });
+  const legacyAgents = path.join(legacyRepo, "AGENTS.md");
+  const legacyText = fs.readFileSync(legacyAgents, "utf8")
+    .replace(
+      "## Non-negotiable rule: English only",
+      "<!-- skill:block:migration-test -->\n## Non-negotiable rule: English only",
+    )
+    .replace(
+      "## What this repository is",
+      "<!-- skill:end:migration-test -->\n## What this repository is",
+    );
+  fs.writeFileSync(legacyAgents, legacyText, "utf8");
+  const legacyOutput = run(
+    "legacy marker migration is detected",
+    S.checkOutput,
+    ["--dest", legacyRepo],
+    { expect: 1 },
+  );
+  fs.writeFileSync(
+    legacyAgents,
+    fs.readFileSync(legacyAgents, "utf8")
+      .replace("<!-- skill:block:migration-test -->\n", "")
+      .replace("<!-- skill:end:migration-test -->\n", ""),
+    "utf8",
+  );
+  run("legacy marker migration becomes clean", S.checkOutput, ["--dest", legacyRepo]);
+  report(
+    "migration verification identifies legacy markers",
+    fs.readFileSync(legacyAgents, "utf8").includes("## Non-negotiable rule: English only"),
+    legacyOutput,
+  );
 
   const permissions = JSON.parse(fs.readFileSync(path.join(COPILOT_HOME, "permissions-config.json"), "utf8"));
   const approved = permissions.locations?.[fs.realpathSync(readyRepo)];
@@ -142,69 +190,7 @@ try {
     afterOptOut.locations?.[fs.realpathSync(optedOut)] === undefined,
     `locations: ${Object.keys(afterOptOut.locations || {}).join(", ")}`,
   );
-  const baseline = run("update: ai-ready scaffold", S.update, ["--dest", readyRepo]);
-  report(
-    "update is idempotent",
-    baseline.includes("baseline OK"),
-    `expected "baseline OK", got:\n${baseline}`,
-  );
 
-  // AI dev-container sandbox: render and verify.
-  const sandboxNames = placeholders(run("list variables: sandbox", S.sandboxScaffold, ["--list-variables"]));
-  const sandboxValues = {};
-  for (const key of sandboxNames) {
-    if (key === "MODEL_PROVIDER_EXTENSIONS") continue;
-    if (key === "VSCODE_EXTENSIONS") sandboxValues[key] = '["github.copilot"]';
-    else if (key === "FORWARD_PORTS") sandboxValues[key] = "[3000]";
-    else sandboxValues[key] = `Smoke value for ${key.toLowerCase()}`;
-  }
-  sandboxValues.PROJECT_NAME = "smoke";
-  sandboxValues.PROJECT_SLUG = "smoke";
-  const sandboxRepo = path.join(work, "sandbox-repo");
-  fs.mkdirSync(sandboxRepo, { recursive: true });
-  run("render: agent sandbox", S.sandboxScaffold, [
-    "--dest", sandboxRepo, "--values", writeValues(path.join(work, "sandbox-values.json"), sandboxValues),
-  ]);
-  run("verify: agent sandbox", S.sandboxVerify, ["--dest", sandboxRepo]);
-
-  // The uninstaller removes exactly what the renderer wrote, and only that.
-  const sandboxPaths = [
-    ".devcontainer",
-    ".agent",
-    "docs/AGENT-SANDBOX.md",
-    "docs/DEVELOPER-GUIDE.md",
-    "AGENTS.md",
-    ".gitignore",
-  ];
-  run("uninstall: agent sandbox (dry run)", S.sandboxUninstall, ["--dest", sandboxRepo, "--dry-run"]);
-  report(
-    "uninstall dry run is read-only",
-    fs.existsSync(path.join(sandboxRepo, ".devcontainer/devcontainer.json")),
-    "the dry run removed files",
-  );
-  run("uninstall: agent sandbox", S.sandboxUninstall, ["--dest", sandboxRepo]);
-  const leftover = sandboxPaths.filter((name) => fs.existsSync(path.join(sandboxRepo, name)));
-  report("uninstall removes the sandbox", leftover.length === 0, `still present: ${leftover.join(", ")}`);
-  run("uninstall is idempotent", S.sandboxUninstall, ["--dest", sandboxRepo]);
-
-  const keepRepo = path.join(work, "sandbox-keep");
-  fs.mkdirSync(keepRepo, { recursive: true });
-  fs.writeFileSync(path.join(keepRepo, "AGENTS.md"), "# Keep me\n\nUser notes.\n", "utf8");
-  fs.writeFileSync(path.join(keepRepo, ".gitignore"), "node_modules/\n", "utf8");
-  run("render: agent sandbox (existing docs)", S.sandboxScaffold, [
-    "--dest", keepRepo, "--values", path.join(work, "sandbox-values.json"),
-  ]);
-  run("uninstall: agent sandbox (existing docs)", S.sandboxUninstall, ["--dest", keepRepo]);
-  const keptAgents = fs.readFileSync(path.join(keepRepo, "AGENTS.md"), "utf8");
-  const keptIgnore = fs.readFileSync(path.join(keepRepo, ".gitignore"), "utf8");
-  report(
-    "uninstall keeps project content",
-    !keptAgents.includes("agent-sandbox") &&
-      keptAgents.includes("User notes.") &&
-      keptIgnore === "node_modules/\n" &&
-      !fs.existsSync(path.join(keepRepo, ".devcontainer")),
-    `AGENTS.md:\n${keptAgents}\n.gitignore:\n${keptIgnore}`,
-  );
 
   // Spec workflow: a minimal repository with one plan.
   const planRepo = path.join(work, "plan-repo");
@@ -442,7 +428,7 @@ try {
   telemetry
     .prepare("INSERT INTO session VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
     .run(
-      planRepo,
+      fs.realpathSync(planRepo),
       0.125,
       1000,
       200,

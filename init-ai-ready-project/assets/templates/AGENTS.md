@@ -2,14 +2,11 @@
 
 {{PROJECT_PURPOSE}}
 
-<!-- skill:block:agents-intro before="## Non-negotiable rule: English only" -->
 This file is the single source of truth for AI agents working in this repository. It
 is read natively as `AGENTS.md` by GitHub Copilot CLI, GitHub Copilot in VS Code,
 the VS Code Local harness, and OpenAI Codex; `CLAUDE.md` imports it so Claude-based
 harnesses read the same text. Never duplicate these instructions in another file.
-<!-- skill:end:agents-intro -->
 
-<!-- skill:block:agents-english-only -->
 ## Non-negotiable rule: English only
 
 Every artefact this repository produces is written in English, and only in English.
@@ -31,9 +28,7 @@ This applies to:
 If a request implies writing any of these in another language, do not comply: write
 the artefact in English and state that English is the only allowed language for
 artefacts. A non-English artefact is a defect, not a style preference.
-<!-- skill:end:agents-english-only -->
 
-<!-- skill:block:agents-what-this-is -->
 ## What this repository is
 
 This repository is documented in layers, each with a single owner document. Read the
@@ -65,13 +60,7 @@ Rules for these documents:
 - Never duplicate a definition. A term lives in the glossary, a decision lives in the
   ADR, a requirement lives in the product document. Link instead of copying.
 - Keep them short. A document nobody reads is worse than no document.
-<!-- skill:end:agents-what-this-is -->
 
-<!-- Project documents: list project-specific documents below, one line each, using the
-     same three columns as the map above. Keep them outside the managed block so an
-     update of this file never drops them. -->
-
-<!-- skill:block:agents-ai-skills after="agents-what-this-is" -->
 ## AI skills
 
 Development in this repository uses the GitHub Copilot skills installed at
@@ -83,8 +72,7 @@ from here, and never copy them into the tree.
 |---|---|
 | `spec-workflow` | `aispec plan list` |
 | `spec-plan` | `aispec plan ...` |
-| `init-ai-ready-project` | `aispec scaffold`, `aispec update`, `aispec check` |
-| `init-devcontainer-ai-sandbox` | `aispec sandbox-scaffold`, `aispec sandbox-verify`, `aispec sandbox-uninstall` |
+| `init-ai-ready-project` | `aispec scaffold`, `aispec check` |
 | `spec-implement`, `spec-review`, `spec-close` | Their `SKILL.md`: they drive the workflow, `aispec plan` is their only executable |
 | `spec-auto` | Its `SKILL.md`: executes a whole plan and reviews it in one unattended invocation |
 | `spec-implement-and-review` | Its `SKILL.md`: chains implement and review for small findings |
@@ -105,9 +93,7 @@ aispec allow
 Approvals are per repository and apply to interactive sessions. Non-interactive runs
 (`copilot -p`) ignore them: pass
 `--allow-tool 'shell(aispec:*)' --add-dir ~/.copilot/skills` there instead.
-<!-- skill:end:agents-ai-skills -->
 
-<!-- skill:block:agents-plan-creation after="agents-ai-skills" -->
 ## Tech plans: user-requested only
 
 Never create a tech plan on your own initiative. A plan file exists only when the user
@@ -124,9 +110,7 @@ one, and never start a new plan to hold work the active plan can carry.
 After a plan is closed, a follow-up becomes a new plan only when the user asks for it
 with `spec-plan`; otherwise it is a plain change. A closed plan is history and is never
 reopened.
-<!-- skill:end:agents-plan-creation -->
 
-<!-- skill:block:agents-engineering-principles before="## Git standards" -->
 ## Engineering principles
 
 Three rules decide how code is designed, written, and delivered in this repository.
@@ -175,9 +159,7 @@ without tests is not done, not reviewable, and not mergeable.
 - The commands are in [docs/DEVELOPER-GUIDE.md](./docs/DEVELOPER-GUIDE.md#test); the
   definition of done is in
   [CONTRIBUTING.md](./CONTRIBUTING.md#definition-of-done).
-<!-- skill:end:agents-engineering-principles -->
 
-<!-- skill:block:agents-git-standards -->
 ## Git standards
 
 Commit messages follow Conventional Commits and stay concise:
@@ -194,9 +176,7 @@ Pull request titles and descriptions follow
 [.github/copilot-pull-request-instructions.md](./.github/copilot-pull-request-instructions.md).
 Branch naming, review, and merge policy are in
 [docs/DEVELOPER-GUIDE.md](./docs/DEVELOPER-GUIDE.md#git-standards).
-<!-- skill:end:agents-git-standards -->
 
-<!-- skill:block:agents-git-approval -->
 ## Git: user-approved changes only
 
 Git history belongs to the user. Never commit or push on your own initiative.
@@ -211,9 +191,7 @@ Git history belongs to the user. Never commit or push on your own initiative.
 - When the work is ready, stop and report: what changed, which files, how it was
   verified, and the proposed commit message. The user reviews, approves, and
   commits.
-<!-- skill:end:agents-git-approval -->
 
-<!-- skill:block:agents-working-agreement -->
 ## Working agreement
 
 1. Read [docs/PRODUCT.md](./docs/PRODUCT.md) and
@@ -235,4 +213,3 @@ Git history belongs to the user. Never commit or push on your own initiative.
 10. Never commit secrets, credentials, or generated artefacts.
 11. Never commit or push: only the user approves and saves a change in Git.
 12. Write every artefact in English; the request itself may arrive in any language.
-<!-- skill:end:agents-working-agreement -->

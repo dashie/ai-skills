@@ -101,9 +101,6 @@ const FIXED_CONTENT = {
   "CLAUDE.md": ["@AGENTS.md"],
 };
 
-const BLOCK_BEGIN_RE = /<!-- skill:block:([a-z0-9-]+)[^\n>]*-->/g;
-const BLOCK_END_RE = /<!-- skill:end:([a-z0-9-]+) -->/g;
-
 const USER_GUIDE_SUMMARY_HEADING = "## What it is";
 const USER_GUIDE_SUMMARY_MAX_LINES = 3;
 
@@ -112,19 +109,6 @@ const GENERATOR_SETTINGS = {
   "github.copilot.chat.pullRequestDescriptionGeneration.instructions":
     ".github/copilot-pull-request-instructions.md",
 };
-
-/** `{relative path: [block id, ...]}` declared by the templates. */
-function templateBlockIds() {
-  const names = listDir(TEMPLATES).filter((name) => name.endsWith(".md"));
-  const docs = path.join(TEMPLATES, "docs");
-  if (isDir(docs)) names.push(...listDir(docs).filter((name) => name.endsWith(".md")).map((name) => `docs/${name}`));
-  const declared = {};
-  for (const name of names) {
-    const ids = [...readText(path.join(TEMPLATES, name)).matchAll(BLOCK_BEGIN_RE)].map((match) => match[1]);
-    if (ids.length) declared[name] = ids;
-  }
-  return declared;
-}
 
 /**
  * Every Markdown table block needs a header separator row. Without it the renderer
@@ -319,6 +303,9 @@ function main(argv) {
     const target = path.join(root, name);
     if (!isFile(target)) continue;
     const text = readText(target);
+    if (/<!--\s*skill:(?:block|end):/.test(text)) {
+      problems.push(`legacy managed-block marker in ${name}; migrate to plain Markdown`);
+    }
     for (const match of matchAll(PLACEHOLDER_RE, text)) {
       problems.push(`unresolved placeholder ${match[1]} in ${name}`);
     }
@@ -332,24 +319,6 @@ function main(argv) {
     if (name === "docs/USER-GUIDE.md") problems.push(...checkUserGuide(name, text));
     for (const needle of FIXED_CONTENT[name] || []) {
       if (!text.includes(needle)) problems.push(`missing fixed content '${needle}' in ${name}`);
-    }
-  }
-
-  for (const [name, blockIds] of Object.entries(templateBlockIds())) {
-    const target = path.join(root, name);
-    if (!isFile(target)) continue;
-    const text = readText(target);
-    const begins = matchAll(BLOCK_BEGIN_RE, text).map((match) => match[1]);
-    const ends = matchAll(BLOCK_END_RE, text).map((match) => match[1]);
-    for (const blockId of blockIds) {
-      if (!begins.includes(blockId)) problems.push(`missing managed block begin ${blockId} in ${name}`);
-      if (!ends.includes(blockId)) problems.push(`missing managed block end ${blockId} in ${name}`);
-    }
-    for (const blockId of [...new Set(begins)].filter((id) => !ends.includes(id)).sort()) {
-      problems.push(`unclosed managed block ${blockId} in ${name}`);
-    }
-    for (const blockId of [...new Set(ends)].filter((id) => !begins.includes(id)).sort()) {
-      problems.push(`orphan managed block end ${blockId} in ${name}`);
     }
   }
 

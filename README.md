@@ -1,7 +1,7 @@
 # AI skills
 
-A collection of skills for GitHub Copilot: project setup, an AI development
-sandbox, and a spec-driven workflow.
+A collection of skills for GitHub Copilot: project setup and a spec-driven workflow.
+The AI development sandbox is maintained in the separate `ai-sandbox-skill` project.
 
 ## Requirements
 
@@ -10,7 +10,6 @@ sandbox, and a spec-driven workflow.
   agent. The helper scripts use only the Node.js standard library: the
   repository has no runtime dependencies, so `npm install` is not required to
   run them and no global package is installed.
-- For the sandbox skill: Docker and VS Code with the Dev Containers extension.
 
 Check Node.js in a terminal:
 
@@ -75,11 +74,7 @@ npm run smoke
 |---|---|
 | `aispec` | `bin/aispec` (dispatcher for every command below) |
 | `skill-scaffold` | `init-ai-ready-project/scripts/scaffold.mjs` |
-| `skill-update` | `init-ai-ready-project/scripts/update.mjs` |
 | `skill-check-output` | `init-ai-ready-project/scripts/check-output.mjs` |
-| `sandbox-scaffold` | `init-devcontainer-ai-sandbox/scripts/scaffold-sandbox.mjs` |
-| `sandbox-verify` | `init-devcontainer-ai-sandbox/scripts/verify-sandbox.mjs` |
-| `sandbox-uninstall` | `init-devcontainer-ai-sandbox/scripts/uninstall-sandbox.mjs` |
 | `spec-plan` | `spec-workflow/scripts/spec-plan.mjs` |
 | `skill-allow` | `scripts/allow-skills.mjs` |
 
@@ -99,7 +94,6 @@ your request in chat. You can name a skill explicitly, for example:
 | Skill | Example request |
 |---|---|
 | `init-ai-ready-project` | “Use init-ai-ready-project to set up documentation for this project.” |
-| `init-devcontainer-ai-sandbox` | “Use init-devcontainer-ai-sandbox to set up an agent sandbox.” |
 | `spec-workflow` | “Use spec-workflow to show the open plans.” |
 | `spec-fast` | “spec-fast fix the typo in the help output.” |
 | `spec-plan` | “Use spec-plan to plan this feature.” |
@@ -150,10 +144,8 @@ instead of looping.
 ```sh
 aispec plan list          # spec-workflow/scripts/spec-plan.mjs
 aispec scaffold ...       # init-ai-ready-project/scripts/scaffold.mjs
-aispec update ...         # init-ai-ready-project/scripts/update.mjs
 aispec check ...          # init-ai-ready-project/scripts/check-output.mjs
 aispec allow ...          # scripts/allow-skills.mjs
-aispec sandbox-scaffold | sandbox-verify | sandbox-uninstall ...
 ```
 
 `aispec plan close` can also fill its execution metadata (agent, model, tokens, cost) from a

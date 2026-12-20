@@ -59,26 +59,16 @@ a location entry in `~/.copilot/permissions-config.json` (see
 [Run the scaffold](#5-render-the-scaffold)). It is not a deliverable of the repository,
 it never fails the run, and `--no-allow-skills` skips it.
 
-### Managed blocks
+### Template ownership
 
-Every piece of fixed text the skill owns is delimited in the templates — and therefore
-in the generated files — by a pair of HTML comments:
+Templates are normal Markdown and contain no managed-block marker syntax. Fixed rules,
+project placeholders, and project-specific prose remain readable in the same files.
 
-```
-<!-- skill:block:<id> [attrs] -->
-... fixed text ...
-<!-- skill:end:<id> -->
-```
-
-These markers are what makes updates possible: they are the only contract that says
-"this text belongs to the skill, replace it when the skill changes". They are invisible
-in rendered Markdown and must never be removed, reworded, or hand-edited. Prose outside
-the markers is the project's: placeholders, project-specific paragraphs, and sections
-the templates fill from values. The two `.github/copilot-*-instructions.md` files are a
-single block each, because the skill owns them entirely.
-
-`.vscode/settings.json` is the one exception: JSON cannot carry HTML markers, so it is
-merged (missing keys added, existing keys preserved) instead of updated by block.
+When a repository has to be updated, the LLM compares the repository files with the
+current templates and applies the semantic changes described by the skill. It must
+preserve project placeholders and project-specific facts. `.vscode/settings.json` is
+the one exception: it is merged (missing keys added, existing keys preserved), never
+rewritten as a whole.
 
 ## Procedure
 
@@ -89,7 +79,7 @@ merged (missing keys added, existing keys preserved) instead of updated by block
 - List existing files (`ls -a`, and `git status` if it is a repository).
 - If a deliverable already exists, do not overwrite it: report it and ask whether
   to skip it or update it in place. A repository that already carries this baseline is
-  updated with `scripts/update.mjs` — see
+  updated semantically by the LLM — see
   [Updating an existing baseline](#updating-an-existing-baseline) — never re-rendered
   over.
 
@@ -183,9 +173,6 @@ tests sentence in `CONTRIBUTING.md`, the
 links to another repository document instead of standing alone. Fix the values
 file and re-render with `--force`; never patch the generated files by hand.
 
-The checker also fails when a managed block marker is missing or unbalanced, or when a
-block the templates declare is absent from a generated file.
-
 Additional manual check: read `docs/DEVELOPER-GUIDE.md` and `AGENTS.md` once and
 confirm nothing from the templates was reworded.
 
@@ -207,32 +194,39 @@ Initialize Git only if the user asks (`git init -b main`); never commit unless a
 ## Updating an existing baseline
 
 Use this when the repository already carries the baseline and the skill has changed:
-rules added, rules reworded, rules removed, a fixed section introduced. The project's
-own content — placeholders, values, project-specific prose — is never re-rendered, so
-the update cannot destroy facts the user supplied.
+rules added, rules reworded, rules removed, or a fixed section introduced.
 
 Full rules and limitations: [references/update-procedure.md](./references/update-procedure.md).
 
 ### 1. Inspect before touching
 
-```bash
-aispec update --dest "<repo>" --dry-run
-```
-
-The dry run lists, per file: `updated` (existing managed block replaced), `adopted`
-(unmarked text matched a managed block and was wrapped in markers), `inserted` (a new
-managed block added at its anchor), `removed` (a block the templates no longer define).
-Show the list to the user before writing.
+Read the target files and the current templates. Identify the intended standard changes
+and distinguish skill-owned rules from project-owned values and prose. Make no writes
+while this comparison is incomplete.
 
 ### 2. Apply
 
-```bash
-aispec update --dest "<repo>"
-```
+Apply only the semantic changes required by the new templates. Preserve project facts,
+placeholder-derived values, project-specific sections, and `.gitignore`. Do not
+silently create or delete deliverables. Present uncertain conflicts to the user before
+writing.
 
-The script is idempotent: a second run reports `baseline OK` and changes nothing. It
-never touches `.gitignore`, never invents values, and never creates or deletes a
-deliverable — a missing deliverable is reported as an error.
+Use the headings and document contracts as boundaries. If a section was renamed,
+moved, merged, or removed, inspect the target diff and stop rather than guessing.
+
+When migrating a repository that already contains legacy `skill:block` / `skill:end`
+markers:
+
+- remove only the paired markers after comparing them with the current template;
+- preserve every paragraph and table row that is project-specific or edited locally;
+- do not delete the Markdown section itself unless the current template explicitly
+  removes that standard rule;
+- replace removed or renamed sections semantically, without wrapping their replacement
+  in marker metadata;
+- verify the result with `aispec check --dest "<repo>"` and `git --no-pager diff`.
+
+`aispec check` reports legacy managed-block markers. It is migration guidance, not
+permission to overwrite the repository automatically.
 
 ### 3. Verify
 
@@ -241,23 +235,15 @@ aispec check --dest "<repo>"
 git --no-pager diff
 ```
 
-Read the diff: it must contain only managed-block changes. If it shows project prose
-rewritten, stop and restore the file — the block boundary is wrong and must be fixed
-in the template, not patched in the repository.
+Read the diff: verify that project prose and values were preserved and that only
+baseline changes are present. If ambiguous edits are detected, restore the target and
+ask for the user to choose the intended result.
 
 ### 4. Report
 
-State which blocks changed, which were added, which were removed, and what the user
-must review by hand. Propose a `docs(baseline): ...` Conventional Commits message with
-the skill version or the rule names. Never commit or push.
-
-Two cases need a manual decision instead of a script:
-
-- A repository initialized **before markers existed** and whose fixed text was edited
-  by hand: `adopted` replaces whole sections by heading, so local edits inside a fixed
-  section are lost. Say so in the report.
-- A removed rule whose text is still unmarked in the repository: it cannot be detected
-  automatically. Ask the user, or point at it in the diff.
+State which template sections changed, which project content was preserved, and what
+the user must review by hand. Propose a `docs(baseline): ...` Conventional Commits
+message with the skill version or the rule names. Never commit or push.
 
 ## Hard Rules
 
@@ -268,8 +254,8 @@ Two cases need a manual decision instead of a script:
 - **No unprompted tech plans.** A generated repository's rule is that a tech plan is
   created only on an explicit `spec-plan` request, never on the agent's own initiative;
   while a plan is open, additional work the user asks for is added to that plan rather
-  than to a second one. The `agents-plan-creation` block carries that rule into every
-  generated `AGENTS.md`; never reword or drop it per project.
+  than to a second one. The `## Tech plans: user-requested only` section carries that
+  rule into every generated `AGENTS.md`; never reword or drop it per project.
 - **Diagrams are PlantUML.** Every diagram in a generated document is a `plantuml`
   fenced block with `@startuml` and `@enduml`; C4 views use C4-PlantUML. Never emit
   Mermaid, Graphviz, or ASCII-art diagrams.
@@ -291,14 +277,12 @@ Two cases need a manual decision instead of a script:
   `## What it is` summary stays at most three lines, and it lists every configuration
   option the product accepts — name, default, accepted values, effect. A change that
   alters user-visible behaviour or a configuration option updates the guide in the same
-  change; the managed block `userguide-currency` carries that rule into every repository.
-- **Fixed text is edited in the template, never in the target.** Every fixed block is
-  wrapped in `<!-- skill:block:<id> -->` / `<!-- skill:end:<id> -->`; a change to the
-  standard is a template edit followed by `update.mjs` on the repository. Never hand-edit
-  a managed block in a target repository and never remove its markers.
-- **Update preserves project content.** `update.mjs` touches managed blocks only: it
-  never re-renders placeholders, never rewrites project prose, never edits
-  `.gitignore`, and never creates or deletes deliverables.
+  change; the template carries that rule into every new repository.
+- **Fixed text is edited in the template, never by patching a generated target.** A
+  standard change is a template edit followed by a semantic update of the repository.
+- **Update preserves project content.** Existing placeholders and project prose are
+  preserved; the LLM does not re-render values, rewrite `.gitignore`, or create and
+  delete deliverables without approval.
 - **User-owned Git history.** Never run `git commit`, `git push`, `git tag`, merge,
   rebase, or any history rewrite, and never open or merge a pull request. Only the
   user approves and saves a change in Git. Report the proposed commit message instead.
@@ -312,11 +296,10 @@ Two cases need a manual decision instead of a script:
 - [Template variables](./references/template-variables.md) — placeholder contract
 - [Git standards](./references/git-standards.md) — where each Git rule lives, and why the
   commit contract is a separate file
-- [Update procedure](./references/update-procedure.md) — managed blocks, anchors, limits
+- [Update procedure](./references/update-procedure.md) — semantic update and conflict handling
 - [scaffold.mjs](./scripts/scaffold.mjs) — deterministic renderer
-- [update.mjs](./scripts/update.mjs) — bring an initialized repository to the current standard
 - [check-output.mjs](./scripts/check-output.mjs) — post-render verification
 
-All three scripts import the shared helpers from `lib/` at the skills repository
+The scaffold and check scripts import shared helpers from `lib/` at the skills repository
 root, so run them from a full checkout through the dispatcher: `aispec <verb>`
 (inside the checkout, `node <skill-root>/scripts/<name>.mjs` works the same).

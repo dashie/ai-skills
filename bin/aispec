@@ -17,12 +17,8 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const VERBS = {
   plan: ["spec-workflow/scripts/spec-plan.mjs", "Show, validate, and create tech plans"],
   scaffold: ["init-ai-ready-project/scripts/scaffold.mjs", "Render the project documentation baseline"],
-  update: ["init-ai-ready-project/scripts/update.mjs", "Bring an initialized repository up to the current standard"],
   check: ["init-ai-ready-project/scripts/check-output.mjs", "Verify a rendered baseline"],
   allow: ["scripts/allow-skills.mjs", "Approve or revoke the skills for the current repository"],
-  "sandbox-scaffold": ["init-devcontainer-ai-sandbox/scripts/scaffold-sandbox.mjs", "Render the AI dev-container"],
-  "sandbox-verify": ["init-devcontainer-ai-sandbox/scripts/verify-sandbox.mjs", "Verify the rendered dev-container"],
-  "sandbox-uninstall": ["init-devcontainer-ai-sandbox/scripts/uninstall-sandbox.mjs", "Remove the dev-container setup"],
 };
 
 function usage() {

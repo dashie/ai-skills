@@ -37,7 +37,6 @@ clean checkout.
 {{TEST_COMMANDS}}
 ```
 
-<!-- skill:block:devguide-test-rules section="## Test" -->
 Fixed rules that apply to every change:
 
 - Every change ships with the tests of the part it changes, in the same commit. A
@@ -48,7 +47,6 @@ Fixed rules that apply to every change:
   boundary instead of starting them. A test that needs the whole system to run is a
   signal that the module is not decoupled enough.
 - Never delete or weaken a test to make the build green; fix the cause.
-<!-- skill:end:devguide-test-rules -->
 
 ## Lint and format
 
@@ -60,7 +58,6 @@ Fixed rules that apply to every change:
 
 {{EXTENSION_GUIDE}}
 
-<!-- skill:block:devguide-design-rules section="## Extending the project" -->
 ### Design rules
 
 Fixed rules for adding anything to this project:
@@ -75,9 +72,7 @@ Fixed rules for adding anything to this project:
   there yet.
 - Add the tests of the new code in the same change, at the module boundary, with the
   other modules replaced by fakes.
-<!-- skill:end:devguide-design-rules -->
 
-<!-- skill:block:devguide-ai-skills after="devguide-design-rules" -->
 ## AI skills
 
 Development uses the GitHub Copilot skills installed at `~/.copilot/skills`; they are
@@ -88,7 +83,7 @@ add `~/.copilot/skills/bin` to `PATH`.
 | Need | Command, from the repository root |
 |---|---|
 | List the open tech plans | `aispec plan list` |
-| Render, update, or verify this documentation | `aispec scaffold`, `aispec update`, `aispec check` |
+| Render or verify this documentation | `aispec scaffold`, `aispec check` |
 | Approve the skills for this repository | `aispec allow` |
 | Remove that approval | `aispec allow --remove` |
 
@@ -100,9 +95,7 @@ approve every node script instead. It is per repository: run it once in every ch
 and this repository was approved when its documentation was generated. Saved approvals
 do not apply to non-interactive runs; there, pass
 `--allow-tool 'shell(aispec:*)' --add-dir ~/.copilot/skills`.
-<!-- skill:end:devguide-ai-skills -->
 
-<!-- skill:block:devguide-git-standards -->
 ## Git Standards
 
 These rules are mandatory for every contributor, human or AI. They define how work
@@ -147,4 +140,3 @@ the deliberate exclusions. The contract is in
 
 Every artefact is written in English: commit messages, branch names, code,
 identifiers, comments, tests, documentation, issue text, and user-facing strings.
-<!-- skill:end:devguide-git-standards -->

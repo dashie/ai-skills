@@ -1,4 +1,3 @@
-<!-- skill:block:pull-request-standard -->
 # Pull request description instructions
 
 These instructions define how a pull request title and description are written in this
@@ -50,4 +49,3 @@ Omit a section rather than filling it with `N/A`.
 - Never include secrets, credentials, tokens, or personal data in the description,
   the title, or a screenshot.
 - Do not paste a raw diff, a file list, or a generated changelog.
-<!-- skill:end:pull-request-standard -->

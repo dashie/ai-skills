@@ -3,14 +3,12 @@
 Required content for each generated file. The templates already contain the section
 skeleton; these contracts define what "meaningful" means for each section.
 
-## Managed blocks
+## Template ownership
 
-Fixed text — rules the skill owns — lives inside
-`<!-- skill:block:<id> -->` … `<!-- skill:end:<id> -->` markers. The inventory of block
-ids, the anchor attributes, and the update rules are in
-[update-procedure.md](./update-procedure.md). A generated file must contain every block
-its template declares, with balanced markers; the checker enforces it. Text outside the
-markers is project content and must not be rewritten by an update.
+Templates are normal Markdown. Fixed rules and project placeholders live in the same
+file without marker metadata. Updates are semantic: compare the repository with the
+current templates, preserve project facts and prose, and stop at ambiguous conflicts.
+The update procedure is documented in [update-procedure.md](./update-procedure.md).
 
 ## README.md
 
@@ -64,9 +62,8 @@ document, and no reference that only makes sense inside the repository.
   accepted values, and effect. Add a minimal example configuration file when the product
   reads one. An option missing here is an undocumented feature; an option here that the
   product no longer accepts is a stale instruction.
-- *Keeping this guide current*: fixed template text, managed block `userguide-currency`. It
-  states that the guide is updated in the same change as the behaviour it documents. Do not
-  reword or remove it.
+- *Keeping this guide current*: fixed template text stating that the guide is updated
+  in the same change as the behaviour it documents. Do not reword or remove it.
 - Language: user-facing, second person, no internal identifiers unless the user types them.
 
 ## docs/ARCHITECTURE.md
@@ -152,8 +149,8 @@ gets a caption and a one-sentence takeaway.
 ## .github/copilot-commit-message-instructions.md
 
 The single source of truth for the commit message format, and the file VS Code reads
-when it drafts a commit message (registered in `.vscode/settings.json`). The whole
-file is one managed block `commit-message-standard`, with no placeholder.
+when it drafts a commit message (registered in `.vscode/settings.json`). There is no
+placeholder.
 
 Must contain: format, the type table with the use of each type, scope rules, subject
 rules, body rules, footers and breaking changes, a "do not" list, worked examples, and
@@ -162,7 +159,7 @@ prose about writing.
 
 ## .github/copilot-pull-request-instructions.md
 
-The pull request contract, managed block `pull-request-standard`, no placeholder.
+The pull request contract, with no placeholder.
 Contains the title format (a Conventional Commits subject, because a squash merge
 turns it into the commit subject), the required description sections (problem,
 approach, verification, scope), the required content (issue link, affected modules,
@@ -170,8 +167,8 @@ contract changes, visible effect, screenshots), and the review rules.
 
 ## .vscode/settings.json
 
-Generated, merged, and **not** managed by markers: JSON cannot carry HTML comments and
-a repository usually already has editor settings.
+Generated and merged, never replaced wholesale: a repository usually already has editor
+settings.
 
 It registers the two instruction files:
 

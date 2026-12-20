@@ -12,7 +12,6 @@
 
 {{CONFIGURATION}}
 
-<!-- skill:block:userguide-currency -->
 ## Keeping this guide current
 
 This guide describes the product as it behaves today. It is a living document: it is
@@ -32,4 +31,3 @@ updated in the same change as the behaviour it describes.
 
 This document is self-contained: it is distributed on its own, so it never links to the
 repository's internal documentation.
-<!-- skill:end:userguide-currency -->

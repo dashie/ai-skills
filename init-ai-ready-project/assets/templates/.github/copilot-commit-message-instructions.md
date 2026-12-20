@@ -1,4 +1,3 @@
-<!-- skill:block:commit-message-standard -->
 # Commit message instructions
 
 These instructions define how every commit message in this repository is written, by a
@@ -120,4 +119,3 @@ feat: add X and fix Y          two changes, must be split
 chore: update package.json     names the file, not the outcome
 feat(api): retry uploads (3x)  parentheses and numbers belong in the body
 ```
-<!-- skill:end:commit-message-standard -->

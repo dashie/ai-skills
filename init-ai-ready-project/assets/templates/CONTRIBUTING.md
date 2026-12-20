@@ -2,7 +2,6 @@
 
 {{INTRO}}
 
-<!-- skill:block:contributing-before-you-start -->
 ## Before you start
 
 - Read [docs/PRODUCT.md](./docs/PRODUCT.md) for the intended behaviour and
@@ -14,7 +13,6 @@
 - All text in the repository — code, comments, identifiers, documentation, commit
   messages, issues — is written in English only, whatever language a request, an issue,
   or a discussion uses. Input language is never a reason to reject a request.
-<!-- skill:end:contributing-before-you-start -->
 
 ## Development workflow
 
@@ -24,7 +22,6 @@
 
 {{BRANCH_STRATEGY}}
 
-<!-- skill:block:contributing-commit-messages -->
 ## Commit messages
 
 Commits follow Conventional Commits and must stay concise: one logical change per
@@ -34,7 +31,6 @@ The complete contract is
 [.github/copilot-commit-message-instructions.md](./.github/copilot-commit-message-instructions.md);
 read it before writing a message. Branching, review, and merge policy are in
 [docs/DEVELOPER-GUIDE.md](./docs/DEVELOPER-GUIDE.md#git-standards).
-<!-- skill:end:contributing-commit-messages -->
 
 ## Review
 
@@ -44,7 +40,6 @@ read it before writing a message. Branching, review, and merge policy are in
 
 {{DEFINITION_OF_DONE}}
 
-<!-- skill:block:contributing-pull-requests -->
 ## Pull requests
 
 - One concern per pull request; split unrelated changes.
@@ -58,4 +53,3 @@ read it before writing a message. Branching, review, and merge policy are in
 - Prefer the simplest design that works (KISS); speculative abstraction is rejected in
   review.
 - Ensure CI is green and review conversations are resolved before merging.
-<!-- skill:end:contributing-pull-requests -->

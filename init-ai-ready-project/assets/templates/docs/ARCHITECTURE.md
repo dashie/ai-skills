@@ -27,7 +27,6 @@ rationale live in [ADR.md](./ADR.md).
 
 {{SOLUTION_STRATEGY}}
 
-<!-- skill:block:arch-principles section="## 4. Solution strategy" -->
 ### Architecture principles
 
 Fixed principles that constrain every design decision and every change:
@@ -43,7 +42,6 @@ Fixed principles that constrain every design decision and every change:
 - **Tests with every change.** Every development effort ships with the tests of the
   part it touches. Testability is an architectural property: a module that cannot be
   tested in isolation, without starting the others, is not modular enough.
-<!-- skill:end:arch-principles -->
 
 ## 5. Building block view
 
